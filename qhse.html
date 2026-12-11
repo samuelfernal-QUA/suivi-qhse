@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>QHSE — Suivi des dossiers (risques, actions, compétences, matériel)</title>
+<title>QHSE — Suivi des dossiers par client</title>
 <style>
   * { box-sizing: border-box; }
   body { font-family: -apple-system, "Segoe UI", Arial, sans-serif; margin: 0; background: #f4f6f8; color: #222; }
@@ -14,7 +14,7 @@
   .tab { background: #173d5e; color: #cfe0f0; border: none; padding: 9px 14px; font-size: 13px; cursor: pointer; border-radius: 6px 6px 0 0; }
   .tab.actif { background: #f4f6f8; color: #1f4e78; font-weight: bold; }
   .barre { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; background: #fff; border-bottom: 1px solid #ddd; padding: 10px 24px; }
-  #source { font-size: 13px; color: #555; }
+  #source, #autosave { font-size: 13px; color: #555; }
   #modifie { font-size: 13px; font-weight: bold; color: #c00000; }
   #modifie.ok { color: #2e7d32; }
   .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-left: auto; }
@@ -32,8 +32,18 @@
   .carte.rouge { border-left: 6px solid #c00000; } .carte.rouge .valeur { color: #c00000; }
   .carte.orange { border-left: 6px solid #e8a13a; } .carte.orange .valeur { color: #b26a00; }
   .carte.bleue { border-left: 6px solid #2e75b6; } .carte.bleue .valeur { color: #1f4e78; }
+  #cartes-clients { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 8px; }
+  .carte-client { background: #fff; border: 2px solid #2e75b6; border-radius: 10px; padding: 14px 20px; min-width: 220px; cursor: pointer; text-align: left; box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+  .carte-client:hover { background: #e8f1fa; }
+  .carte-client .nom { font-size: 16px; font-weight: bold; color: #1f4e78; }
+  .carte-client .sous { font-size: 12px; color: #666; margin-top: 4px; }
+  .carte-client .retard { color: #c00000; font-weight: bold; }
   h2 { font-size: 17px; color: #1f4e78; margin: 14px 0 4px; }
+  h3 { font-size: 15px; color: #1f4e78; margin: 18px 0 4px; }
   .aide { font-size: 13px; color: #666; margin: 0 0 10px; }
+  #dossier-head { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; background: #fff; border-radius: 8px; padding: 10px 16px; box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+  #dossier-titre { font-size: 18px; font-weight: bold; color: #1f4e78; margin: 0; }
+  #dossier-info { font-size: 13px; color: #555; }
   table { border-collapse: collapse; width: 100%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.12); }
   th { background: #1f4e78; color: #fff; font-size: 12px; padding: 8px; text-align: left; }
   td { border-bottom: 1px solid #e3e3e3; padding: 4px; vertical-align: middle; }
@@ -54,50 +64,160 @@
   .badge.gris { background: #999; color: #fff; }
   .calc { font-size: 13px; white-space: nowrap; }
   .suppr { background: none; border: none; color: #c00000; font-size: 16px; cursor: pointer; }
-  .ajout { margin-top: 10px; }
+  .rowbtn { background: #e8f1fa; border: 1px solid #9dc3e6; color: #1f4e78; border-radius: 5px; padding: 4px 8px; font-size: 12px; cursor: pointer; margin-right: 4px; }
+  .rowbtn:hover { background: #d7e4f2; }
+  .ajout { margin-top: 10px; margin-right: 8px; }
   #liste-alertes { background: #fff; border-radius: 8px; padding: 12px 20px; box-shadow: 0 1px 3px rgba(0,0,0,.12); }
   #liste-alertes li { margin: 6px 0; font-size: 14px; }
   .bloc-aide { background: #fff; margin: 0 0 16px; padding: 12px 18px; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,.12); font-size: 14px; }
   .bloc-aide h3 { margin-top: 0; color: #1f4e78; }
   .bloc-aide li { margin: 6px 0; }
-  @media print { .barre, nav, .ajout, .suppr, .bloc-aide, .aide { display: none !important; } body { background: #fff; } .page { display: block !important; } }
+  .section-dossier { margin-top: 18px; }
+  @media print { .barre, nav, .ajout, .suppr, .rowbtn, .bloc-aide, .aide, #cartes-clients { display: none !important; } body { background: #fff; } .page { display: block !important; } }
 </style>
 </head>
 <body>
 <header>
-  <h1>🦺 Suivi QHSE des dossiers</h1>
-  <p>Clients &amp; missions · analyses de risques · plan d'actions · compétences/habilitations · matériel &amp; contrôles. Données dans <b>donnees_qhse.json</b>, à côté de cette page, dans le dossier partagé.</p>
+  <h1>🦺 Suivi QHSE par client</h1>
+  <p>Choisissez un client, puis accédez à son dossier : analyses (DUERP / HACCP / Environnement), risques, actions, compétences, matériel, contrôles. Sauvegarde automatique à chaque modification.</p>
   <nav>
-    <button class="tab actif" data-page="page-accueil">🏠 Accueil &amp; alertes</button>
-    <button class="tab" data-page="page-clients">🏢 Clients &amp; missions</button>
-    <button class="tab" data-page="page-risques">⚠️ Risques</button>
-    <button class="tab" data-page="page-actions">✅ Actions</button>
-    <button class="tab" data-page="page-competences">🎓 Compétences</button>
-    <button class="tab" data-page="page-materiel">🔧 Matériel</button>
-    <button class="tab" data-page="page-controles">📋 Journal des contrôles</button>
+    <button class="tab actif" data-page="page-clients">👥 Choisir un client</button>
+    <button class="tab" data-page="page-dossier" id="tab-dossier">📁 Dossier client</button>
+    <button class="tab" data-page="page-accueil">🚨 Alertes</button>
     <button class="tab" data-page="page-aide">❓ Mode d'emploi</button>
   </nav>
 </header>
 
 <div class="barre">
-  <span id="source">Aucun fichier de données chargé.</span>
+  <span id="source">Aucune donnée chargée.</span>
+  <span id="autosave"></span>
   <span id="modifie"></span>
   <div class="actions">
-    <label class="bouton">📂 Charger le fichier de données (.json)
+    <label class="bouton">📂 Charger le fichier partagé (.json)
       <input type="file" id="fichier" accept=".json,application/json" hidden>
     </label>
-    <button class="bouton" id="btn-save">💾 Enregistrer (télécharge donnees_qhse.json)</button>
+    <button class="bouton" id="btn-save">💾 Enregistrer dans le dossier partagé (donnees_qhse.json)</button>
+    <button class="bouton secondaire" id="btn-reprendre">↩️ Reprendre ma dernière session (auto)</button>
     <button class="bouton secondaire" id="btn-exemple">👀 Voir un exemple</button>
     <button class="bouton secondaire" id="btn-print">🖨️ Imprimer</button>
     <button class="bouton danger" id="btn-reset">🗑️ Tout effacer</button>
+    <input type="file" id="csv-import" accept=".csv,text/csv" hidden>
   </div>
 </div>
 
-<!-- ================= ACCUEIL ================= -->
-<section class="page visible" id="page-accueil">
+<!-- ============ PAGE 1 : CHOIX DU CLIENT ============ -->
+<section class="page visible" id="page-clients">
+  <h2>👥 Sélectionnez un client pour ouvrir son dossier</h2>
+  <p class="aide">Cliquez sur une carte. « Mon cabinet » = vos propres habilitations et matériel.</p>
+  <div id="cartes-clients"></div>
+  <h2>🏢 Fiches clients (cliquez sur une ligne pour modifier)</h2>
+  <table id="tb-clients">
+    <thead><tr><th>N°</th><th>Nom du client</th><th>Contact</th><th>Téléphone</th><th>Email</th><th>Adresse</th><th>Secteur d'activité</th><th>Remarque</th><th></th></tr></thead>
+    <tbody id="body-clients"></tbody>
+  </table>
+  <button class="bouton ajout" id="add-clients">+ Ajouter un client</button>
+  <button class="bouton secondaire ajout" data-csv="clients">📄 Exporter clients → Excel (CSV)</button>
+  <button class="bouton secondaire ajout" data-csv-import="clients">📥 Importer clients depuis Excel (CSV)</button>
+</section>
+
+<!-- ============ PAGE DOSSIER CLIENT ============ -->
+<section class="page" id="page-dossier">
+  <div id="dossier-head">
+    <button class="bouton secondaire" id="btn-retour">← Changer de client</button>
+    <div>
+      <p id="dossier-titre">📁 Dossier</p>
+      <span id="dossier-info"></span>
+    </div>
+  </div>
+
+  <div class="section-dossier sec-analyses">
+    <h3>📊 Analyses (DUERP / HACCP / Environnement)</h3>
+    <p class="aide">Une analyse par document. Bouton « ⚡ Plan d'actions » = crée automatiquement une action pour chaque risque Élevé ou Critique de l'analyse.</p>
+    <table id="tb-analyses">
+      <thead><tr><th>N°</th><th>Type d'analyse</th><th>Titre</th><th>Date</th><th>Statut</th><th>Nb risques</th><th>Commentaire</th><th></th></tr></thead>
+      <tbody id="body-analyses"></tbody>
+    </table>
+    <button class="bouton ajout" id="add-analyses">+ Ajouter une analyse</button>
+    <button class="bouton secondaire ajout" data-csv="analyses">📄 Excel → CSV</button>
+    <button class="bouton secondaire ajout" data-csv-import="analyses">📥 CSV → logiciel</button>
+  </div>
+
+  <div class="section-dossier sec-risques">
+    <h3>⚠️ Risques de l'analyse</h3>
+    <p class="aide">Score = Gravité × Fréquence (1–4). Niveau : ≤4 <span class="badge verte">Faible</span> · 5–9 <span class="badge jaune">Moyen</span> · 10–12 <span class="badge orange">Élevé</span> · 13–16 <span class="badge rouge">Critique</span>. Bouton « ➕ Action » = crée une action liée à ce risque.</p>
+    <table id="tb-risques">
+      <thead><tr><th>N°</th><th>Analyse</th><th>Danger</th><th>Situation dangereuse</th><th>Gravité (1-4)</th><th>Fréquence (1-4)</th><th>Score (auto)</th><th>Niveau (auto)</th><th>Action liée</th><th>Mesures existantes</th><th>Commentaire</th><th></th></tr></thead>
+      <tbody id="body-risques"></tbody>
+    </table>
+    <button class="bouton ajout" id="add-risques">+ Ajouter un risque</button>
+    <button class="bouton secondaire ajout" data-csv="risques">📄 Excel → CSV</button>
+    <button class="bouton secondaire ajout" data-csv-import="risques">📥 CSV → logiciel</button>
+  </div>
+
+  <div class="section-dossier sec-actions">
+    <h3>✅ Plan d'actions</h3>
+    <p class="aide">Ligne <b style="color:#c00000">rouge</b> = EN RETARD · <b style="color:#b26a00">orange</b> = échéance dans les 14 jours · <b style="color:#2e7d32">verte</b> = terminée. Les actions créées depuis une analyse ou un risque apparaissent ici automatiquement.</p>
+    <table id="tb-actions">
+      <thead><tr><th>N°</th><th>Analyse liée</th><th>Mission</th><th>Action à réaliser</th><th>Origine</th><th>Responsable</th><th>Priorité</th><th>Échéance</th><th>Statut</th><th>Alerte (auto)</th><th>Remarque</th><th></th></tr></thead>
+      <tbody id="body-actions"></tbody>
+    </table>
+    <button class="bouton ajout" id="add-actions">+ Ajouter une action</button>
+    <button class="bouton secondaire ajout" data-csv="actions">📄 Excel → CSV</button>
+    <button class="bouton secondaire ajout" data-csv-import="actions">📥 CSV → logiciel</button>
+  </div>
+
+  <div class="section-dossier sec-comp">
+    <h3>🎓 Compétences &amp; habilitations</h3>
+    <p class="aide">Validité vide = pas de péremption. <b>Rouge = expirée</b>, <b>orange = à renouveler dans les 30 jours</b>.</p>
+    <table id="tb-competences">
+      <thead><tr><th>N°</th><th>Personne</th><th>Structure</th><th>Compétence / habilitation</th><th>Organisme</th><th>Date d'obtention</th><th>Validité (mois)</th><th>Prochaine échéance (auto)</th><th>Statut (auto)</th><th>Remarque</th><th></th></tr></thead>
+      <tbody id="body-competences"></tbody>
+    </table>
+    <button class="bouton ajout" id="add-competences">+ Ajouter une compétence</button>
+    <button class="bouton secondaire ajout" data-csv="competences">📄 Excel → CSV</button>
+    <button class="bouton secondaire ajout" data-csv-import="competences">📥 CSV → logiciel</button>
+  </div>
+
+  <div class="section-dossier sec-mat">
+    <h3>🔧 Matériel soumis à contrôles</h3>
+    <p class="aide"><b>Rouge = contrôle en retard</b>, <b>orange = à venir (14 j) ou jamais fait</b>, <b>verte = OK</b>.</p>
+    <table id="tb-materiels">
+      <thead><tr><th>N°</th><th>Matériel</th><th>N° de série</th><th>Type de contrôle</th><th>Tous les (jours)</th><th>Dernière vérification</th><th>Prochaine échéance (auto)</th><th>Statut (auto)</th><th>Remarque</th><th></th></tr></thead>
+      <tbody id="body-materiels"></tbody>
+    </table>
+    <button class="bouton ajout" id="add-materiels">+ Ajouter un matériel</button>
+    <button class="bouton secondaire ajout" data-csv="materiels">📄 Excel → CSV</button>
+    <button class="bouton secondaire ajout" data-csv-import="materiels">📥 CSV → logiciel</button>
+  </div>
+
+  <div class="section-dossier sec-ctrl">
+    <h3>📋 Journal des contrôles effectués</h3>
+    <table id="tb-controles">
+      <thead><tr><th>N°</th><th>Matériel</th><th>Date du contrôle</th><th>Type de contrôle</th><th>Résultat</th><th>Intervenant / organisme</th><th>Remarque</th><th></th></tr></thead>
+      <tbody id="body-controles"></tbody>
+    </table>
+    <button class="bouton ajout" id="add-controles">+ Ajouter un contrôle</button>
+    <button class="bouton secondaire ajout" data-csv="controles">📄 Excel → CSV</button>
+    <button class="bouton secondaire ajout" data-csv-import="controles">📥 CSV → logiciel</button>
+  </div>
+
+  <div class="section-dossier sec-missions">
+    <h3>📁 Missions du client</h3>
+    <table id="tb-missions">
+      <thead><tr><th>N°</th><th>Nom de la mission</th><th>Type</th><th>Responsable</th><th>Date de début</th><th>Échéance</th><th>Statut</th><th>Remarque</th><th></th></tr></thead>
+      <tbody id="body-missions"></tbody>
+    </table>
+    <button class="bouton ajout" id="add-missions">+ Ajouter une mission</button>
+    <button class="bouton secondaire ajout" data-csv="missions">📄 Excel → CSV</button>
+    <button class="bouton secondaire ajout" data-csv-import="missions">📥 CSV → logiciel</button>
+  </div>
+</section>
+
+<!-- ============ ALERTES ============ -->
+<section class="page" id="page-accueil">
+  <h2>🚨 Alertes (tous clients)</h2>
   <div class="cartes">
     <div class="carte bleue"><div class="titre">Clients</div><div class="valeur" id="c-clients">0</div></div>
-    <div class="carte bleue"><div class="titre">Missions en cours</div><div class="valeur" id="c-missions">0</div></div>
     <div class="carte rouge"><div class="titre">Actions en retard</div><div class="valeur" id="c-act-retard">0</div></div>
     <div class="carte orange"><div class="titre">Actions à venir (14 j)</div><div class="valeur" id="c-act-venir">0</div></div>
     <div class="carte rouge"><div class="titre">Habilitations expirées</div><div class="valeur" id="c-comp-exp">0</div></div>
@@ -105,117 +225,37 @@
     <div class="carte rouge"><div class="titre">Contrôles matériel en retard</div><div class="valeur" id="c-mat-retard">0</div></div>
     <div class="carte orange"><div class="titre">Contrôles à venir (14 j)</div><div class="valeur" id="c-mat-venir">0</div></div>
   </div>
-  <h2>🚨 Alertes du jour</h2>
-  <p class="aide">Tout ce qui est en retard ou à échéance proche, calculé automatiquement.</p>
+  <h2>Liste des alertes du jour</h2>
   <ul id="liste-alertes"><li>Aucune alerte pour le moment. 👍</li></ul>
 </section>
 
-<!-- ================= CLIENTS & MISSIONS ================= -->
-<section class="page" id="page-clients">
-  <h2>🏢 Clients</h2>
-  <table id="tb-clients">
-    <thead><tr><th>N°</th><th>Nom du client</th><th>Contact</th><th>Téléphone</th><th>Email</th><th>Adresse</th><th>Secteur d'activité</th><th>Remarque</th><th></th></tr></thead>
-    <tbody id="body-clients"></tbody>
-  </table>
-  <button class="bouton ajout" id="add-clients">+ Ajouter un client</button>
-  <button class="bouton secondaire ajout" data-csv="clients">📄 Exporter clients → CSV</button>
-
-  <h2>📁 Missions (rattachées à un client)</h2>
-  <p class="aide">Ex : DUER 2026, audit annuel, accompagnement... Statut : En attente / En cours / Terminé.</p>
-  <table id="tb-missions">
-    <thead><tr><th>N°</th><th>Client</th><th>Nom de la mission</th><th>Type</th><th>Responsable</th><th>Date de début</th><th>Échéance</th><th>Statut</th><th>Remarque</th><th></th></tr></thead>
-    <tbody id="body-missions"></tbody>
-  </table>
-  <button class="bouton ajout" id="add-missions">+ Ajouter une mission</button>
-  <button class="bouton secondaire ajout" data-csv="missions">📄 Exporter missions → CSV</button>
-</section>
-
-<!-- ================= RISQUES ================= -->
-<section class="page" id="page-risques">
-  <h2>⚠️ Analyses de risques (par mission)</h2>
-  <p class="aide">Cotation : <b>Score = Gravité × Fréquence</b> (1 à 4 chacun). Niveau : ≤ 4 <span class="badge verte">Faible</span> · 5–9 <span class="badge jaune">Moyen</span> · 10–12 <span class="badge orange">Élevé</span> · 13–16 <span class="badge rouge">Critique</span>.</p>
-  <table id="tb-risques">
-    <thead><tr><th>N°</th><th>Mission</th><th>Danger</th><th>Situation dangereuse</th><th>Gravité (1-4)</th><th>Fréquence (1-4)</th><th>Score (auto)</th><th>Niveau (auto)</th><th>Mesures existantes</th><th>Commentaire</th><th></th></tr></thead>
-    <tbody id="body-risques"></tbody>
-  </table>
-  <button class="bouton ajout" id="add-risques">+ Ajouter un risque</button>
-  <button class="bouton secondaire ajout" data-csv="risques">📄 Exporter risques → CSV</button>
-</section>
-
-<!-- ================= ACTIONS ================= -->
-<section class="page" id="page-actions">
-  <h2>✅ Plan d'actions</h2>
-  <p class="aide">Ligne <b style="color:#c00000">rouge</b> = échéance dépassée (EN RETARD) · <b style="color:#b26a00">orange</b> = échéance dans les 14 jours · <b style="color:#2e7d32">verte</b> = terminée.</p>
-  <table id="tb-actions">
-    <thead><tr><th>N°</th><th>Mission</th><th>Action à réaliser</th><th>Origine</th><th>Responsable</th><th>Priorité</th><th>Échéance</th><th>Statut</th><th>Alerte (auto)</th><th>Remarque</th><th></th></tr></thead>
-    <tbody id="body-actions"></tbody>
-  </table>
-  <button class="bouton ajout" id="add-actions">+ Ajouter une action</button>
-  <button class="bouton secondaire ajout" data-csv="actions">📄 Exporter actions → CSV</button>
-</section>
-
-<!-- ================= COMPETENCES ================= -->
-<section class="page" id="page-competences">
-  <h2>🎓 Compétences &amp; habilitations</h2>
-  <p class="aide">Vos consultants <b>et</b> le personnel de vos clients. « Structure » = Mon cabinet ou le nom du client. Validité vide = pas de péremption. <b>Rouge = expirée</b>, <b>orange = à renouveler dans les 30 jours</b>.</p>
-  <table id="tb-competences">
-    <thead><tr><th>N°</th><th>Personne</th><th>Structure</th><th>Compétence / habilitation</th><th>Organisme</th><th>Date d'obtention</th><th>Validité (mois)</th><th>Prochaine échéance (auto)</th><th>Statut (auto)</th><th>Remarque</th><th></th></tr></thead>
-    <tbody id="body-competences"></tbody>
-  </table>
-  <button class="bouton ajout" id="add-competences">+ Ajouter une compétence</button>
-  <button class="bouton secondaire ajout" data-csv="competences">📄 Exporter compétences → CSV</button>
-</section>
-
-<!-- ================= MATERIEL ================= -->
-<section class="page" id="page-materiel">
-  <h2>🔧 Matériel soumis à contrôles</h2>
-  <p class="aide">Matériel de votre cabinet <b>et</b> de vos clients (VGP, extincteurs, installations électriques, étalonnages...). <b>Rouge = contrôle en retard</b>, <b>orange = à faire dans les 14 jours ou jamais fait</b>, <b>verte = OK</b>.</p>
-  <table id="tb-materiels">
-    <thead><tr><th>N°</th><th>Matériel</th><th>N° de série</th><th>Propriétaire</th><th>Type de contrôle</th><th>Tous les (jours)</th><th>Dernière vérification</th><th>Prochaine échéance (auto)</th><th>Statut (auto)</th><th>Remarque</th><th></th></tr></thead>
-    <tbody id="body-materiels"></tbody>
-  </table>
-  <button class="bouton ajout" id="add-materiels">+ Ajouter un matériel</button>
-  <button class="bouton secondaire ajout" data-csv="materiels">📄 Exporter matériel → CSV</button>
-</section>
-
-<!-- ================= CONTROLES ================= -->
-<section class="page" id="page-controles">
-  <h2>📋 Journal des contrôles effectués</h2>
-  <p class="aide">Une ligne par contrôle réalisé. Après un contrôle, pensez à mettre à jour la « dernière vérification » du matériel dans l'onglet Matériel.</p>
-  <table id="tb-controles">
-    <thead><tr><th>N°</th><th>Matériel</th><th>Date du contrôle</th><th>Type de contrôle</th><th>Résultat</th><th>Intervenant / organisme</th><th>Remarque</th><th></th></tr></thead>
-    <tbody id="body-controles"></tbody>
-  </table>
-  <button class="bouton ajout" id="add-controles">+ Ajouter un contrôle</button>
-  <button class="bouton secondaire ajout" data-csv="controles">📄 Exporter journal → CSV</button>
-</section>
-
-<!-- ================= AIDE ================= -->
+<!-- ============ AIDE ============ -->
 <section class="page" id="page-aide">
   <div class="bloc-aide">
     <h3>❓ Mode d'emploi (5 minutes)</h3>
     <ol>
-      <li><b>Installer :</b> copier ces 2 fichiers dans le dossier partagé (accès réservé aux consultants) : <b>qhse.html</b> et <b>donnees_qhse.json</b> (créé au premier Enregistrement). 🔒 Données clients et salariés : ne mettez pas ce dossier sur un cloud public non protégé.</li>
+      <li><b>Installer :</b> placer <b>qhse.html</b> dans le dossier partagé interne (accès réservé aux consultants — données clients et salariés). Le fichier partagé <b>donnees_qhse.json</b> est créé au premier « Enregistrer dans le dossier partagé ».</li>
       <li><b>Ouvrir :</b> double-cliquer sur <b>qhse.html</b> → s'ouvre dans Safari ou Chrome, rien à installer.</li>
-      <li><b>Charger :</b> bouton « 📂 Charger le fichier de données » → choisir <b>donnees_qhse.json</b> dans le dossier partagé. (La page le trouve aussi toute seule si le dossier est servi en HTTP.)</li>
-      <li><b>Travailler :</b> remplissez les onglets. Les scores de risques, alertes d'actions, échéances de renouvellement et de contrôles se calculent tout seuls.</li>
-      <li><b>Enregistrer :</b> « 💾 Enregistrer » télécharge <b>donnees_qhse.json</b> → remettez-le dans le dossier partagé à la place de l'ancien. <b>Une seule personne à la fois</b> modifie les données (sinon la dernière sauvegarde écrase l'autre).</li>
-      <li><b>Exporter :</b> chaque onglet a un bouton « CSV » pour ouvrir les données dans Excel. « 🖨️ Imprimer » imprime toutes les pages (utile pour la liste des alertes).</li>
+      <li><b>Choisir un client :</b> sur la première page, cliquez sur la carte du client (ou « 🏢 Mon cabinet » pour vos propres habilitations/matériel) → s'ouvre <b>son dossier</b> : analyses DUERP/HACCP/Environnement, risques, actions, compétences, matériel, contrôles.</li>
+      <li><b>Sauvegarde automatique :</b> à chaque modification (et à chaque changement de page), le logiciel enregistre tout seul dans ce navigateur, et le reprend automatiquement à la réouverture — vous ne repartez jamais de zéro. Pour <b>partager</b> avec les collègues : « 💾 Enregistrer dans le dossier partagé » télécharge <b>donnees_qhse.json</b> → le remettre à la place de l'ancien dans le dossier partagé ; au démarrage, « 📂 Charger » le reprend. <b>Une seule personne à la fois</b> travaille sur le fichier partagé.</li>
+      <li><b>Analyse de risques :</b> dans le dossier, créez une analyse (DUERP, HACCP ou Environnement), puis ses risques (gravité × fréquence = score automatique). <b>« ⚡ Plan d'actions »</b> sur l'analyse crée automatiquement une action pour chaque risque Élevé/Critique ; « ➕ Action » sur un risque crée une action liée à ce risque.</li>
+      <li><b>Excel dans les deux sens :</b> chaque tableau a « 📄 Excel → CSV » (export) et « 📥 CSV → logiciel » (réimport après modification dans Excel). Dans un dossier client, l'import/export ne concerne que ce client.</li>
+      <li><b>Imprimer :</b> « 🖨️ Imprimer » imprime les pages visibles (utile pour la liste des alertes).</li>
     </ol>
-    <h3>Signification des couleurs</h3>
-    <p>🔴 <b>Rouge</b> = en retard / expiré / critique → prioritaire &nbsp;·&nbsp; 🟠 <b>Orange</b> = à faire bientôt (14 jours, ou renouvellement dans les 30 jours) &nbsp;·&nbsp; 🟡 <b>Jaune</b> = risque moyen &nbsp;·&nbsp; 🟢 <b>Vert</b> = OK / terminé / faible.</p>
-    <h3>Évolution prévue</h3>
-    <p>Si l'équipe grandit ou si vous voulez des accès individuels, on pourra migrer les données (export JSON/CSV prévu) vers un outil en ligne type Grist/Notion, sans perdre l'historique.</p>
+    <h3>Couleurs</h3>
+    <p>🔴 rouge = en retard / expiré / critique · 🟠 orange = à faire bientôt · 🟡 jaune = risque moyen · 🟢 vert = OK / terminé / faible.</p>
   </div>
 </section>
 
 <script>
 "use strict";
 
-var state = { clients: [], missions: [], risques: [], actions: [], competences: [], materiels: [], controles: [], savedAt: null };
+var state = { clients: [], analyses: [], risques: [], actions: [], missions: [], competences: [], materiels: [], controles: [], savedAt: null };
 var source = "vide";
-var dirty = false;
+var dirty = false;          // modifications pas encore mises dans le fichier partagé
 var uid = 1;
+var scope = null;           // { key: nom du client ou "Mon cabinet", clientId: id|null }
+var AUTO_KEY = "qhse_autosave_v2";
 
 function $(s) { return document.querySelector(s); }
 function $all(s) { return Array.prototype.slice.call(document.querySelectorAll(s)); }
@@ -228,13 +268,20 @@ function fmtDate(d) { return d ? d.toLocaleDateString("fr-FR", {day:"2-digit", m
 function iso(d) { var m=("0"+(d.getMonth()+1)).slice(-2), j=("0"+d.getDate()).slice(-2); return d.getFullYear()+"-"+m+"-"+j; }
 function nb(v) { var n = parseFloat(v); return isNaN(n) ? null : n; }
 function nomClient(id) { var c = state.clients.find(function(x){ return x.id == id; }); return c ? c.nom : ""; }
-function nomMission(id) { var m = state.missions.find(function(x){ return x.id == id; }); return m ? (nomClient(m.clientId) + " — " + m.nom) : ""; }
-function nomMateriel(id) { var m = state.materiels.find(function(x){ return x.id == id; }); return m ? (m.nom + (m.numero ? " ("+m.numero+")" : "")) : ""; }
+function analyseLabel(a) { return a ? (a.type + (a.titre ? " — " + a.titre : "")) : ""; }
+function matLabel(m) { return m ? (m.nom + (m.numero ? " ("+m.numero+")" : "")) : ""; }
+function scopeKey() { return scope ? scope.key : ""; }
+function scopeClientId() { return scope ? scope.clientId : null; }
 
 // ---------- moteur de tableaux ----------
 var TABLES = {};
 function defTable(tbodyId, def) { def.tbodyId = tbodyId; def.tbody = $("#" + tbodyId); TABLES[tbodyId] = def; }
 
+function visibleRows(t) {
+  var rows = t.getRows();
+  if (t.scopeOf && scope) rows = rows.filter(function(r){ return t.scopeOf(r) === scope.key; });
+  return rows;
+}
 function colInput(col, row) {
   if (col.type === "select") {
     var sel = document.createElement("select");
@@ -275,13 +322,16 @@ function buildRow(row, idx, t) {
     else td.appendChild(colInput(col, row));
     tr.appendChild(td);
   });
-  var tdx = el("td"); var sup = el("button", "suppr", "✕"); sup.title = "Supprimer cette ligne"; tdx.appendChild(sup); tr.appendChild(tdx);
+  var tdx = el("td");
+  if (t.rowButton) { var rb = el("button", "rowbtn", t.rowButton.label); rb.title = t.rowButton.title || ""; tdx.appendChild(rb); }
+  var sup = el("button", "suppr", "✕"); sup.title = "Supprimer cette ligne"; tdx.appendChild(sup);
+  tr.appendChild(tdx);
   majLigne(tr, row, t);
   return tr;
 }
 function renderTable(t) {
   var tb = t.tbody; tb.innerHTML = "";
-  t.getRows().forEach(function(row, i){ tb.appendChild(buildRow(row, i, t)); });
+  visibleRows(t).forEach(function(row, i){ tb.appendChild(buildRow(row, i, t)); });
 }
 function syncSelectOptions() {
   $all("select[data-dyn]").forEach(function(sel){
@@ -305,9 +355,13 @@ function bindTable(t) {
     var rows = t.getRows();
     var row = rows.find(function(r){ return r.id == tr.dataset.id; }); if (!row) return;
     if (e.type === "click") {
-      if (!e.target.classList.contains("suppr")) return;
-      t.setRows(rows.filter(function(r){ return r.id != tr.dataset.id; }));
-      renderAll(); marquerModifie(); return;
+      if (e.target.classList.contains("suppr")) {
+        t.setRows(rows.filter(function(r){ return r.id != tr.dataset.id; }));
+        renderAll(); marquerModifie();
+      } else if (e.target.classList.contains("rowbtn") && t.rowButton) {
+        t.rowButton.fn(row);
+      }
+      return;
     }
     var col = t.cols.find(function(c){ return c.key === e.target.dataset.champ; });
     if (!col || col.compute) return;
@@ -327,6 +381,8 @@ function bindTable(t) {
 function renderAll() {
   Object.keys(TABLES).forEach(function(id){ renderTable(TABLES[id]); });
   syncSelectOptions();
+  renderCartesClients();
+  renderDossierHead();
   renderTableauBord();
 }
 function addRow(tbodyId, defaut) {
@@ -343,6 +399,7 @@ function niveauRisque(score) {
   if (score <= 12) return { text: "Élevé ("+score+")", cls: "orange", rc: "orange" };
   return { text: "Critique ("+score+")", cls: "rouge", rc: "rouge" };
 }
+function scoreRisque(r) { var g = nb(r.gravite), f = nb(r.frequence); return (g !== null && f !== null) ? g*f : null; }
 function alerteAction(a) {
   if (a.statut === "Terminée") return { text: "Terminée", cls: "verte", rc: "verte", retard: false, avenir: false };
   var e = parseDate(a.echeance), t = today0();
@@ -370,12 +427,34 @@ function statutMateriel(m) {
   return { prochaine: fmtDate(p), statut: { text: "OK", cls: "verte", rc: "verte" }, retard: false, avenir: false };
 }
 
-// ---------- définitions des tableaux ----------
-function optionsClients() { return state.clients.map(function(c){ return { v: c.id, l: c.nom }; }); }
-function optionsMissions() { return state.missions.map(function(m){ return { v: m.id, l: nomMission(m.id) }; }); }
-function optionsMateriels() { return state.materiels.map(function(m){ return { v: m.id, l: nomMateriel(m.id) }; }); }
+// ---------- libellés & options ----------
 function optionsStructures() { return ["Mon cabinet"].concat(state.clients.map(function(c){ return c.nom; })); }
+function optionsAnalysesScope() {
+  return state.analyses.filter(function(a){ return !scope || nomClient(a.clientId) === scope.key; })
+    .map(function(a){ return { v: a.id, l: analyseLabel(a) }; });
+}
+function optionsMissionsScope() {
+  return state.missions.filter(function(m){ return !scope || nomClient(m.clientId) === scope.key; })
+    .map(function(m){ return { v: m.id, l: m.nom }; });
+}
+function optionsMaterielsScope() {
+  return state.materiels.filter(function(m){ return !scope || m.proprietaire === scope.key; })
+    .map(function(m){ return { v: m.id, l: matLabel(m) }; });
+}
+function matchAnalyse(label) {
+  var a = state.analyses.find(function(x){ return analyseLabel(x) === label && (!scope || nomClient(x.clientId) === scope.key); });
+  return a ? a.id : "";
+}
+function matchMission(label) {
+  var m = state.missions.find(function(x){ return x.nom === label && (!scope || nomClient(x.clientId) === scope.key); });
+  return m ? m.id : "";
+}
+function matchMateriel(label) {
+  var m = state.materiels.find(function(x){ return matLabel(x) === label && (!scope || x.proprietaire === scope.key); });
+  return m ? m.id : "";
+}
 
+// ---------- définitions des tableaux ----------
 defTable("body-clients", {
   numCol: true,
   getRows: function(){ return state.clients; }, setRows: function(v){ state.clients = v; },
@@ -389,42 +468,46 @@ defTable("body-clients", {
     { key: "remarque", label: "Remarque" }
   ]
 });
-defTable("body-missions", {
-  numCol: true,
-  getRows: function(){ return state.missions; }, setRows: function(v){ state.missions = v; },
-  afterChange: function(){ syncSelectOptions(); },
+defTable("body-analyses", {
+  numCol: true, hideInCabinet: true,
+  getRows: function(){ return state.analyses; }, setRows: function(v){ state.analyses = v; },
+  scopeOf: function(r){ return nomClient(r.clientId); },
   cols: [
-    { key: "clientId", label: "Client", type: "select", dynamic: true, optionsFn: optionsClients, emptyLabel: "— choisir un client —", resolve: function(r){ return nomClient(r.clientId); } },
-    { key: "nom", label: "Nom de la mission" },
-    { key: "type", label: "Type", type: "select", options: ["DUER / analyse de risques", "Audit", "Accompagnement", "Formation", "Autre"] },
-    { key: "responsable", label: "Responsable" },
-    { key: "dateDebut", label: "Date de début", type: "date" },
-    { key: "echeance", label: "Échéance", type: "date" },
-    { key: "statut", label: "Statut", type: "select", options: ["En attente", "En cours", "Terminé"] },
-    { key: "remarque", label: "Remarque" }
-  ]
+    { key: "type", label: "Type d'analyse", type: "select", allowEmpty: false, options: ["DUERP", "HACCP", "Analyse environnementale", "Autre"] },
+    { key: "titre", label: "Titre" },
+    { key: "date", label: "Date", type: "date" },
+    { key: "statut", label: "Statut", type: "select", options: ["Brouillon", "En cours", "Validé"] },
+    { key: "nbRisques", label: "Nb risques", compute: function(r){ var n = state.risques.filter(function(x){ return x.analyseId === r.id; }).length; return { text: String(n) }; } },
+    { key: "commentaire", label: "Commentaire" }
+  ],
+  rowButton: { label: "⚡ Plan d'actions", title: "Créer automatiquement une action pour chaque risque Élevé/Critique de cette analyse", fn: function(a){ genererPlanActions(a); } }
 });
 defTable("body-risques", {
-  numCol: true,
+  numCol: true, hideInCabinet: true,
   getRows: function(){ return state.risques; }, setRows: function(v){ state.risques = v; },
+  scopeOf: function(r){ var a = state.analyses.find(function(x){ return x.id == r.analyseId; }); return a ? nomClient(a.clientId) : ""; },
   cols: [
-    { key: "missionId", label: "Mission", type: "select", dynamic: true, optionsFn: optionsMissions, emptyLabel: "— sans mission —", resolve: function(r){ return nomMission(r.missionId); } },
+    { key: "analyseId", label: "Analyse", type: "select", dynamic: true, optionsFn: optionsAnalysesScope, emptyLabel: "— choisir —", resolve: function(r){ var a = state.analyses.find(function(x){ return x.id == r.analyseId; }); return analyseLabel(a); }, match: matchAnalyse },
     { key: "danger", label: "Danger" },
     { key: "situation", label: "Situation dangereuse" },
     { key: "gravite", label: "Gravité (1-4)", type: "number" },
     { key: "frequence", label: "Fréquence (1-4)", type: "number" },
-    { key: "score", label: "Score (auto)", compute: function(r){ var g=nb(r.gravite), f=nb(r.frequence); return { text: (g!==null && f!==null) ? String(g*f) : "—" }; } },
-    { key: "niveau", label: "Niveau (auto)", compute: function(r){ var g=nb(r.gravite), f=nb(r.frequence); var n = (g!==null && f!==null) ? niveauRisque(g*f) : { text:"—", cls:"gris" }; return { text: n.text, cls: n.cls, badge: true }; } },
+    { key: "score", label: "Score (auto)", compute: function(r){ var s = scoreRisque(r); return { text: s === null ? "—" : String(s) }; } },
+    { key: "niveau", label: "Niveau (auto)", compute: function(r){ var s = scoreRisque(r); var n = s === null ? { text: "—", cls: "gris" } : niveauRisque(s); return { text: n.text, cls: n.cls, badge: true }; } },
+    { key: "actionLiee", label: "Action liée", compute: function(r){ var n = state.actions.filter(function(a){ return a.risqueId === r.id; }).length; return { text: n ? "✔ " + n : "—" }; } },
     { key: "mesures", label: "Mesures existantes" },
     { key: "commentaire", label: "Commentaire" }
   ],
-  rowClass: function(r){ var g=nb(r.gravite), f=nb(r.frequence); return (g!==null && f!==null) ? niveauRisque(g*f).rc : ""; }
+  rowClass: function(r){ var s = scoreRisque(r); return s === null ? "" : niveauRisque(s).rc; },
+  rowButton: { label: "➕ Action", title: "Créer une action liée à ce risque", fn: function(r){ creerActionDepuisRisque(r); } }
 });
 defTable("body-actions", {
-  numCol: true,
+  numCol: true, hideInCabinet: true,
   getRows: function(){ return state.actions; }, setRows: function(v){ state.actions = v; },
+  scopeOf: function(r){ return nomClient(r.clientId); },
   cols: [
-    { key: "missionId", label: "Mission", type: "select", dynamic: true, optionsFn: optionsMissions, emptyLabel: "— sans mission —", resolve: function(r){ return nomMission(r.missionId); } },
+    { key: "analyseId", label: "Analyse liée", type: "select", dynamic: true, optionsFn: optionsAnalysesScope, emptyLabel: "— sans analyse —", resolve: function(r){ var a = state.analyses.find(function(x){ return x.id == r.analyseId; }); return analyseLabel(a); }, match: matchAnalyse },
+    { key: "missionId", label: "Mission", type: "select", dynamic: true, optionsFn: optionsMissionsScope, emptyLabel: "— sans mission —", resolve: function(r){ var m = state.missions.find(function(x){ return x.id == r.missionId; }); return m ? m.nom : ""; }, match: matchMission },
     { key: "description", label: "Action à réaliser" },
     { key: "origine", label: "Origine", type: "select", options: ["Analyse de risques", "Audit", "Réunion", "Demande client", "Autre"] },
     { key: "responsable", label: "Responsable" },
@@ -436,9 +519,24 @@ defTable("body-actions", {
   ],
   rowClass: function(r){ return alerteAction(r).rc; }
 });
+defTable("body-missions", {
+  numCol: true, hideInCabinet: true,
+  getRows: function(){ return state.missions; }, setRows: function(v){ state.missions = v; },
+  scopeOf: function(r){ return nomClient(r.clientId); },
+  cols: [
+    { key: "nom", label: "Nom de la mission" },
+    { key: "type", label: "Type", type: "select", options: ["DUERP / analyse de risques", "Audit", "Accompagnement", "Formation", "Autre"] },
+    { key: "responsable", label: "Responsable" },
+    { key: "dateDebut", label: "Date de début", type: "date" },
+    { key: "echeance", label: "Échéance", type: "date" },
+    { key: "statut", label: "Statut", type: "select", options: ["En attente", "En cours", "Terminé"] },
+    { key: "remarque", label: "Remarque" }
+  ]
+});
 defTable("body-competences", {
   numCol: true,
   getRows: function(){ return state.competences; }, setRows: function(v){ state.competences = v; },
+  scopeOf: function(r){ return r.structure; },
   cols: [
     { key: "personne", label: "Personne" },
     { key: "structure", label: "Structure", type: "select", dynamic: true, optionsFn: optionsStructures, allowEmpty: false },
@@ -455,10 +553,10 @@ defTable("body-competences", {
 defTable("body-materiels", {
   numCol: true,
   getRows: function(){ return state.materiels; }, setRows: function(v){ state.materiels = v; },
+  scopeOf: function(r){ return r.proprietaire; },
   cols: [
     { key: "nom", label: "Matériel" },
     { key: "numero", label: "N° de série" },
-    { key: "proprietaire", label: "Propriétaire", type: "select", dynamic: true, optionsFn: optionsStructures, allowEmpty: false },
     { key: "typeControle", label: "Type de contrôle" },
     { key: "frequenceJours", label: "Tous les (jours)", type: "number" },
     { key: "derniereVerification", label: "Dernière vérification", type: "date" },
@@ -471,8 +569,9 @@ defTable("body-materiels", {
 defTable("body-controles", {
   numCol: true,
   getRows: function(){ return state.controles; }, setRows: function(v){ state.controles = v; },
+  scopeOf: function(r){ var m = state.materiels.find(function(x){ return x.id == r.materielId; }); return m ? m.proprietaire : ""; },
   cols: [
-    { key: "materielId", label: "Matériel", type: "select", dynamic: true, optionsFn: optionsMateriels, emptyLabel: "— choisir —", resolve: function(r){ return nomMateriel(r.materielId); } },
+    { key: "materielId", label: "Matériel", type: "select", dynamic: true, optionsFn: optionsMaterielsScope, emptyLabel: "— choisir —", resolve: function(r){ var m = state.materiels.find(function(x){ return x.id == r.materielId; }); return matLabel(m); }, match: matchMateriel },
     { key: "date", label: "Date du contrôle", type: "date" },
     { key: "typeControle", label: "Type de contrôle" },
     { key: "resultat", label: "Résultat", type: "select", options: ["Conforme", "À surveiller", "Non conforme"] },
@@ -483,25 +582,110 @@ defTable("body-controles", {
 
 Object.keys(TABLES).forEach(function(id){ bindTable(TABLES[id]); });
 
+// ---------- cartes clients (page d'accueil) ----------
+function renderCartesClients() {
+  var box = $("#cartes-clients");
+  box.innerHTML = "";
+  var cab = el("button", "carte-client");
+  cab.appendChild(el("div", "nom", "🏢 Mon cabinet"));
+  var nbC = state.competences.filter(function(c){ return c.structure === "Mon cabinet"; }).length;
+  var nbM = state.materiels.filter(function(m){ return m.proprietaire === "Mon cabinet"; }).length;
+  cab.appendChild(el("div", "sous", nbC + " compétence(s) · " + nbM + " matériel(s)"));
+  cab.addEventListener("click", function(){ ouvrirDossier({ key: "Mon cabinet", clientId: null }); });
+  box.appendChild(cab);
+  state.clients.forEach(function(c){
+    var b = el("button", "carte-client");
+    b.appendChild(el("div", "nom", "🏢 " + c.nom));
+    var nA = state.analyses.filter(function(a){ return a.clientId == c.id; }).length;
+    var nR = state.actions.filter(function(a){ return a.clientId == c.id && alerteAction(a).retard; }).length;
+    var sous = nA + " analyse(s)";
+    if (nR) sous += ' · <span class="retard">' + nR + " action(s) EN RETARD</span>";
+    b.appendChild(el("div", "sous", sous));
+    b.addEventListener("click", function(){ ouvrirDossier({ key: c.nom, clientId: c.id }); });
+    box.appendChild(b);
+  });
+}
+function ouvrirDossier(sc) {
+  scope = sc;
+  renderAll();
+  showPage("page-dossier");
+}
+function renderDossierHead() {
+  if (!scope) { $("#dossier-titre").textContent = "📁 Aucun client sélectionné"; $("#dossier-info").textContent = ""; return; }
+  $("#dossier-titre").textContent = "📁 Dossier : " + scope.key;
+  var c = state.clients.find(function(x){ return x.id == scope.clientId; });
+  $("#dossier-info").textContent = c ? ([c.contact, c.tel, c.email, c.adresse, c.secteur].filter(Boolean).join(" · ")) : "Vos propres habilitations et matériel.";
+  var cabinet = scope.clientId === null;
+  $all(".section-dossier").forEach(function(s){
+    var t = s.querySelector("table");
+    var def = t && TABLES[t.id];
+    s.style.display = (def && def.hideInCabinet && cabinet) ? "none" : "";
+  });
+}
+
+// ---------- plan d'actions automatique ----------
+function creerActionDepuisRisque(r) {
+  var a = state.analyses.find(function(x){ return x.id == r.analyseId; });
+  var sc = scoreRisque(r);
+  state.actions.unshift({
+    id: uid++,
+    clientId: a ? a.clientId : null,
+    analyseId: r.analyseId || "",
+    risqueId: r.id,
+    missionId: "",
+    description: "Traiter le risque « " + (r.danger || "?") + " » : " + (r.situation || ""),
+    origine: "Analyse de risques",
+    responsable: "",
+    priorite: (sc !== null && sc >= 10) ? "Haute" : "Moyenne",
+    echeance: "",
+    statut: "À faire",
+    remarque: ""
+  });
+  renderAll(); marquerModifie();
+  alert("✔ Action créée dans la section « Plan d'actions » (liée à l'analyse et au risque).");
+}
+function genererPlanActions(analyse) {
+  var n = 0;
+  state.risques.forEach(function(r){
+    if (r.analyseId !== analyse.id) return;
+    var sc = scoreRisque(r);
+    if (sc !== null && sc >= 10 && !state.actions.some(function(x){ return x.risqueId === r.id; })) {
+      state.actions.unshift({
+        id: uid++, clientId: analyse.clientId, analyseId: analyse.id, risqueId: r.id, missionId: "",
+        description: "Traiter le risque « " + (r.danger || "?") + " » : " + (r.situation || ""),
+        origine: "Analyse de risques", responsable: "",
+        priorite: sc >= 13 ? "Haute" : "Moyenne",
+        echeance: "", statut: "À faire", remarque: ""
+      });
+      n++;
+    }
+  });
+  renderAll(); marquerModifie();
+  alert(n > 0 ? "⚡ " + n + " action(s) créée(s) pour les risques Élevé/Critique de « " + analyseLabel(analyse) + " ».\nRetrouvez-les dans la section « Plan d'actions » (en bas du dossier)."
+              : "Aucune action à créer : tous les risques de « " + analyseLabel(analyse) + " » sont déjà traités ou en dessous du seuil Élevé.");
+}
+
 // ---------- onglets ----------
+function showPage(id) {
+  $all(".tab").forEach(function(x){ x.classList.toggle("actif", x.dataset.page === id); });
+  $all(".page").forEach(function(p){ p.classList.toggle("visible", p.id === id); });
+}
 $all(".tab").forEach(function(b){
   b.addEventListener("click", function(){
-    $all(".tab").forEach(function(x){ x.classList.remove("actif"); });
-    b.classList.add("actif");
-    $all(".page").forEach(function(p){ p.classList.remove("visible"); });
-    $("#" + b.dataset.page).classList.add("visible");
+    if (b.dataset.page === "page-dossier" && !scope) { alert("Choisissez d'abord un client sur la première page."); return; }
+    saveAuto();
+    showPage(b.dataset.page);
   });
 });
+$("#btn-retour").addEventListener("click", function(){ saveAuto(); scope = null; renderAll(); showPage("page-clients"); });
 
-// ---------- tableau de bord & alertes ----------
+// ---------- tableau de bord / alertes ----------
 function renderTableauBord() {
-  var actR = 0, actV = 0, compE = 0, compR = 0, matR = 0, matV = 0, missionsCours = 0;
+  var actR = 0, actV = 0, compE = 0, compR = 0, matR = 0, matV = 0;
   state.actions.forEach(function(a){ var x = alerteAction(a); if (x.retard) actR++; else if (x.avenir) actV++; });
   state.competences.forEach(function(c){ var x = statutCompetence(c); if (x.exp) compE++; else if (x.ren) compR++; });
   state.materiels.forEach(function(m){ var x = statutMateriel(m); if (x.retard) matR++; else if (x.avenir) matV++; });
-  state.missions.forEach(function(m){ if (m.statut === "En cours") missionsCours++; });
   $("#c-clients").textContent = state.clients.length;
-  $("#c-missions").textContent = missionsCours;
   $("#c-act-retard").textContent = actR;
   $("#c-act-venir").textContent = actV;
   $("#c-comp-exp").textContent = compE;
@@ -511,37 +695,57 @@ function renderTableauBord() {
 
   var alertes = [];
   state.actions.forEach(function(a){
-    var x = alerteAction(a);
-    if (x.retard) alertes.push("🔴 ACTION EN RETARD : « " + (a.description || "(sans description)") + " » — " + (nomMission(a.missionId) || "sans mission") + " — échéance " + fmtDate(parseDate(a.echeance)) + " — resp. " + (a.responsable || "?"));
-    else if (x.avenir) alertes.push("🟠 Action à venir : « " + (a.description || "?") + " » — échéance " + fmtDate(parseDate(a.echeance)));
+    var x = alerteAction(a), cl = nomClient(a.clientId) || "—";
+    if (x.retard) alertes.push("🔴 ACTION EN RETARD : « " + (a.description || "?") + " » — client " + cl + " — échéance " + fmtDate(parseDate(a.echeance)) + " — resp. " + (a.responsable || "?"));
+    else if (x.avenir) alertes.push("🟠 Action à venir : « " + (a.description || "?") + " » — client " + cl + " — échéance " + fmtDate(parseDate(a.echeance)));
   });
   state.competences.forEach(function(c){
     var s = statutCompetence(c);
     if (s.exp) alertes.push("🔴 HABILITATION EXPIRÉE : " + c.personne + " — " + c.intitule + " (" + c.structure + ") — depuis le " + s.prochaine);
-    else if (s.ren) alertes.push("🟠 À renouveler : " + c.personne + " — " + c.intitule + " — échéance " + s.prochaine);
+    else if (s.ren) alertes.push("🟠 À renouveler : " + c.personne + " — " + c.intitule + " (" + c.structure + ") — échéance " + s.prochaine);
   });
   state.materiels.forEach(function(m){
     var s = statutMateriel(m);
     if (s.retard) alertes.push("🔴 CONTRÔLE EN RETARD : " + m.nom + " (" + m.proprietaire + ") — " + (m.typeControle || "contrôle") + " — échéance " + s.prochaine);
-    else if (s.avenir) alertes.push("🟠 Contrôle à venir : " + m.nom + " — échéance " + (s.prochaine || "à planifier"));
+    else if (s.avenir) alertes.push("🟠 Contrôle à venir : " + m.nom + " (" + m.proprietaire + ") — " + (s.prochaine || "à planifier"));
   });
   var ul = $("#liste-alertes");
   ul.innerHTML = "";
-  if (!alertes.length) { ul.appendChild(el("li", null, "Aucune alerte pour le moment. 👍")); }
+  if (!alertes.length) ul.appendChild(el("li", null, "Aucune alerte pour le moment. 👍"));
   else alertes.slice(0, 100).forEach(function(a){ ul.appendChild(el("li", null, a)); });
 }
 
-// ---------- barre ----------
+// ---------- barre & sauvegarde automatique ----------
+var autoTimer = null, lastAuto = null;
 function majBarre() {
-  var labels = { vide: "Aucun fichier de données chargé.", fichier: "Données chargées depuis un fichier .json.", auto: "Données chargées automatiquement (donnees_qhse.json trouvé à côté).", exemple: "⚠️ EXEMPLE de démonstration — cliquez sur Enregistrer pour créer le vrai fichier de données." };
+  var labels = {
+    vide: "Aucune donnée chargée.",
+    fichier: "Données chargées depuis le fichier partagé .json.",
+    auto: "Données chargées automatiquement (donnees_qhse.json à côté, dossier servi en HTTP).",
+    local: "Reprise automatique de votre dernière session sur ce navigateur.",
+    exemple: "⚠️ EXEMPLE de démonstration."
+  };
   $("#source").textContent = labels[source] || source;
+  $("#autosave").textContent = lastAuto ? "💾 sauvegarde auto locale à " + lastAuto : "";
   var m = $("#modifie");
-  if (dirty) { m.textContent = "● modifications non enregistrées — cliquez sur 💾 Enregistrer"; m.className = ""; }
-  else { m.textContent = "✓ tout est enregistré"; m.className = "ok"; }
+  if (dirty) { m.textContent = "● à enregistrer dans le fichier partagé (bouton 💾)"; m.className = ""; }
+  else { m.textContent = "✓ à jour dans le fichier partagé"; m.className = "ok"; }
 }
-function marquerModifie() { dirty = true; majBarre(); }
+function saveAuto() {
+  try {
+    lastAuto = new Date().toLocaleTimeString("fr-FR");
+    localStorage.setItem(AUTO_KEY, JSON.stringify({ savedAt: new Date().toISOString(), data: state }));
+    majBarre();
+  } catch (e) {}
+}
+function marquerModifie() {
+  dirty = true;
+  majBarre();
+  if (autoTimer) clearTimeout(autoTimer);
+  autoTimer = setTimeout(saveAuto, 400);
+}
 
-// ---------- enregistrer / charger ----------
+// ---------- enregistrer / charger le fichier partagé ----------
 function telecharger(nom, texte, mime) {
   var blob = new Blob([texte], { type: mime || "application/octet-stream" });
   var a = document.createElement("a");
@@ -552,10 +756,15 @@ function telecharger(nom, texte, mime) {
 }
 $("#btn-save").addEventListener("click", function(){
   state.savedAt = new Date().toISOString();
-  var copie = { version: 1, savedAt: state.savedAt, clients: state.clients, missions: state.missions, risques: state.risques, actions: state.actions, competences: state.competences, materiels: state.materiels, controles: state.controles };
+  var copie = { version: 2, savedAt: state.savedAt, clients: state.clients, analyses: state.analyses, risques: state.risques, actions: state.actions, missions: state.missions, competences: state.competences, materiels: state.materiels, controles: state.controles };
   telecharger("donnees_qhse.json", JSON.stringify(copie, null, 2), "application/json");
-  source = "fichier"; dirty = false; majBarre();
+  source = "fichier"; dirty = false; saveAuto(); majBarre();
   alert("Fichier « donnees_qhse.json » téléchargé.\nRemettez-le dans le dossier partagé, à la place de l'ancien.");
+});
+$("#btn-reprendre").addEventListener("click", function(){
+  var brut = localStorage.getItem(AUTO_KEY);
+  if (!brut) { alert("Aucune sauvegarde automatique trouvée sur ce navigateur."); return; }
+  try { appliquer(JSON.parse(brut).data, "local"); } catch (e) { alert("Sauvegarde automatique illisible."); }
 });
 $("#fichier").addEventListener("change", function(e){
   var f = e.target.files[0]; if (!f) return;
@@ -563,9 +772,9 @@ $("#fichier").addEventListener("change", function(e){
   reader.onload = function(){
     try {
       var d = JSON.parse(reader.result);
-      ["clients","missions","risques","actions","competences","materiels","controles"].forEach(function(k){ if (!Array.isArray(d[k])) throw new Error("format"); });
+      normaliser(d);
       if (dirty && state.savedAt && d.savedAt && d.savedAt > state.savedAt) {
-        if (!confirm("⚠️ Ce fichier a été enregistré par quelqu'un d'autre APRÈS votre dernière sauvegarde.\nVos modifications non enregistrées seront perdues. Continuer ?")) return;
+        if (!confirm("⚠️ Ce fichier a été enregistré par quelqu'un d'autre APRÈS votre dernière sauvegarde.\nVos modifications non enregistrées seront perdues. Continuer ?")) { e.target.value = ""; return; }
       }
       appliquer(d, "fichier");
     } catch (err) { alert("Ce fichier n'est pas un fichier de données valide de ce logiciel."); }
@@ -573,42 +782,165 @@ $("#fichier").addEventListener("change", function(e){
   };
   reader.readAsText(f);
 });
+function normaliser(d) {
+  ["clients","analyses","risques","actions","missions","competences","materiels","controles"].forEach(function(k){ if (!Array.isArray(d[k])) d[k] = []; });
+  // migration v1 -> v2 : les missions deviennent des analyses, les risques suivent
+  if (!d._v2 && Array.isArray(d.missions) && d.missions.length && !d.analyses.length) {
+    d._v2 = true;
+    d.missions.forEach(function(m){
+      var a = { id: "a" + m.id, clientId: m.clientId, type: (m.type && m.type.indexOf("DUER") === 0) ? "DUERP" : "Autre", titre: m.nom, date: m.dateDebut || "", statut: m.statut === "Terminé" ? "Validé" : "En cours", commentaire: m.remarque || "" };
+      d.analyses.push(a);
+      d.risques.forEach(function(r){ if (r.missionId == m.id) { r.analyseId = a.id; delete r.missionId; } });
+      d.actions.forEach(function(ac){ if (ac.missionId == m.id) { ac.analyseId = a.id; ac.clientId = m.clientId; } });
+    });
+  }
+}
 function appliquer(d, src) {
-  state = { clients: d.clients, missions: d.missions, risques: d.risques, actions: d.actions, competences: d.competences, materiels: d.materiels, controles: d.controles, savedAt: d.savedAt || null };
-  ["clients","missions","risques","actions","competences","materiels","controles"].forEach(function(k){ state[k].forEach(function(r){ if (!r.id) r.id = uid++; }); });
+  normaliser(d);
+  state = { clients: d.clients, analyses: d.analyses, risques: d.risques, actions: d.actions, missions: d.missions, competences: d.competences, materiels: d.materiels, controles: d.controles, savedAt: d.savedAt || null };
+  ["clients","analyses","risques","actions","missions","competences","materiels","controles"].forEach(function(k){ state[k].forEach(function(r){ if (r.id == null || typeof r.id === "string") r.id = uid++; }); });
   source = src; dirty = false;
   renderAll(); majBarre();
 }
 
-// ---------- exemple ----------
+// ---------- CSV : export + import ----------
+function csvExport(headers, rows) {
+  function esc(v){ v = (v===null||v===undefined)?"":String(v); return '"'+v.replace(/"/g,'""')+'"'; }
+  return "\ufeff" + [headers.map(esc).join(";")].concat(rows.map(function(r){ return r.map(esc).join(";"); })).join("\r\n");
+}
+function parseCSV(text) {
+  text = text.replace(/^\ufeff/, "");
+  var rows = [], cur = [], field = "", inQ = false, i, c;
+  for (i = 0; i < text.length; i++) {
+    c = text[i];
+    if (inQ) { if (c === '"') { if (text[i+1] === '"') { field += '"'; i++; } else inQ = false; } else field += c; }
+    else if (c === '"') inQ = true;
+    else if (c === ";") { cur.push(field); field = ""; }
+    else if (c === "\n") { cur.push(field); rows.push(cur); cur = []; field = ""; }
+    else if (c !== "\r") field += c;
+  }
+  if (field !== "" || cur.length) { cur.push(field); rows.push(cur); }
+  return rows.filter(function(r){ return r.length > 1 || (r[0] || "") !== ""; });
+}
+function tableByCle(cle) {
+  var t = null;
+  Object.keys(TABLES).forEach(function(id){ if (TABLES[id].getRows() === state[cle]) t = TABLES[id]; });
+  return t;
+}
+$all("[data-csv]").forEach(function(btn){
+  btn.addEventListener("click", function(){
+    var cle = btn.dataset.csv, t = tableByCle(cle); if (!t) return;
+    var headers = (t.numCol ? ["N°"] : []).concat(t.cols.map(function(c){ return c.label; }));
+    var rows = visibleRows(t).map(function(row, i){
+      var vals = []; if (t.numCol) vals.push(i+1);
+      t.cols.forEach(function(c){
+        if (c.compute) vals.push(c.compute(row).text);
+        else { var v = row[c.key]; if (c.resolve) v = c.resolve(row); vals.push(v==null?"":v); }
+      });
+      return vals;
+    });
+    telecharger(cle + "_" + (scope ? scope.key.replace(/[^\wÀ-ÿ-]+/g, "_") : "tout") + ".csv", csvExport(headers, rows), "text/csv;charset=utf-8");
+  });
+});
+var csvTarget = null;
+$all("[data-csv-import]").forEach(function(btn){
+  btn.addEventListener("click", function(){ csvTarget = btn.dataset.csvImport; $("#csv-import").click(); });
+});
+$("#csv-import").addEventListener("change", function(e){
+  var f = e.target.files[0]; if (!f || !csvTarget) { e.target.value = ""; return; }
+  var cle = csvTarget, t = tableByCle(cle);
+  var reader = new FileReader();
+  reader.onload = function(){
+    try {
+      var rows = parseCSV(reader.result);
+      if (!rows.length) throw new Error("vide");
+      var headers = rows[0];
+      var cols = t.cols.filter(function(c){ return !c.compute; });
+      var imported = [];
+      rows.slice(1).forEach(function(r){
+        var obj = { id: uid++ };
+        headers.forEach(function(h, i){
+          var col = cols.find(function(c){ return c.label === h; });
+          if (!col) return;
+          var raw = (r[i] || "").trim();
+          if (col.type === "number") obj[col.key] = raw === "" ? null : parseFloat(raw);
+          else if (col.match) obj[col.key] = col.match(raw);
+          else obj[col.key] = raw;
+        });
+        // imposition du périmètre (dossier en cours)
+        if (t.scopeOf && scope) {
+          if (cle === "analyses" || cle === "actions" || cle === "missions") obj.clientId = scope.clientId;
+          if (cle === "competences") obj.structure = scope.key;
+          if (cle === "materiels") obj.proprietaire = scope.key;
+        }
+        if (cle === "risques" && scope && scope.clientId != null && obj.analyseId === "") { /* analyse non reconnue : laissée vide */ }
+        imported.push(obj);
+      });
+      var old = t.getRows();
+      var rest = (t.scopeOf && scope) ? old.filter(function(r){ return t.scopeOf(r) !== scope.key; }) : [];
+      t.setRows(rest.concat(imported));
+      renderAll(); marquerModifie();
+      alert("✔ " + imported.length + " ligne(s) importée(s) dans « " + cle + " »" + (scope ? " pour « " + scope.key + " »" : "") + ".");
+    } catch (err) { alert("Import impossible : fichier CSV illisible ou en-têtes non reconnus."); }
+    e.target.value = ""; csvTarget = null;
+  };
+  reader.readAsText(f);
+});
+
+// ---------- boutons d'ajout ----------
+$("#add-clients").addEventListener("click", function(){ addRow("body-clients", { nom: "Nouveau client", contact: "", tel: "", email: "", adresse: "", secteur: "", remarque: "" }); });
+$("#add-analyses").addEventListener("click", function(){ addRow("body-analyses", { clientId: scopeClientId(), type: "DUERP", titre: "Nouvelle analyse", date: iso(new Date()), statut: "Brouillon", commentaire: "" }); });
+$("#add-risques").addEventListener("click", function(){ addRow("body-risques", { analyseId: "", danger: "", situation: "", gravite: 3, frequence: 2, mesures: "", commentaire: "" }); });
+$("#add-actions").addEventListener("click", function(){ addRow("body-actions", { clientId: scopeClientId(), analyseId: "", risqueId: null, missionId: "", description: "", origine: "Autre", responsable: "", priorite: "Moyenne", echeance: "", statut: "À faire", remarque: "" }); });
+$("#add-missions").addEventListener("click", function(){ addRow("body-missions", { clientId: scopeClientId(), nom: "Nouvelle mission", type: "Audit", responsable: "", dateDebut: iso(new Date()), echeance: "", statut: "En cours", remarque: "" }); });
+$("#add-competences").addEventListener("click", function(){ addRow("body-competences", { personne: "", structure: scope ? scope.key : "Mon cabinet", intitule: "", organisme: "", dateObtention: "", validiteMois: null, remarque: "" }); });
+$("#add-materiels").addEventListener("click", function(){ addRow("body-materiels", { nom: "", numero: "", proprietaire: scope ? scope.key : "Mon cabinet", typeControle: "", frequenceJours: 365, derniereVerification: "", remarque: "" }); });
+$("#add-controles").addEventListener("click", function(){ addRow("body-controles", { materielId: "", date: iso(new Date()), typeControle: "", resultat: "Conforme", intervenant: "", remarque: "" }); });
+
+// ---------- divers ----------
+$("#btn-print").addEventListener("click", function(){ window.print(); });
+$("#btn-reset").addEventListener("click", function(){
+  if (!confirm("Tout effacer ? Pensez d'abord à Enregistrer si vous vouliez garder les données.")) return;
+  ["clients","analyses","risques","actions","missions","competences","materiels","controles"].forEach(function(k){ state[k] = []; });
+  source = "vide"; dirty = true; scope = null;
+  renderAll(); marquerModifie();
+});
+
+// ---------- exemple v2 ----------
 $("#btn-exemple").addEventListener("click", function(){
   function j(n){ var d = new Date(); d.setDate(d.getDate()-n); return iso(d); }
   function mMois(n, plusJ){ var d = new Date(); d.setMonth(d.getMonth()-n); if (plusJ) d.setDate(d.getDate()+plusJ); return iso(d); }
   function dansJ(n){ return iso(plusJours(new Date(), n)); }
   var c1 = uid++, c2 = uid++;
-  var m1 = uid++, m2 = uid++;
+  var a1 = uid++, a2 = uid++, a3 = uid++;
+  var r1 = uid++, r2 = uid++, r3 = uid++, r4 = uid++;
   var mat1 = uid++, mat2 = uid++, mat3 = uid++, mat4 = uid++;
   appliquer({
-    version: 1, savedAt: null,
+    version: 2, savedAt: null,
     clients: [
       { id: c1, nom: "Boulangerie Martin SARL", contact: "Mme Martin", tel: "02 00 00 00 01", email: "contact@boulangerie-martin.fr", adresse: "12 rue des Fours", secteur: "Agroalimentaire", remarque: "" },
       { id: c2, nom: "Usine Agrolait SA", contact: "M. Diallo", tel: "02 00 00 00 02", email: "qhse@agrolait.fr", adresse: "Zone industrielle Nord", secteur: "Agroalimentaire", remarque: "Site avec pont roulant soumis à VGP" }
     ],
-    missions: [
-      { id: m1, clientId: c1, nom: "DUER 2026", type: "DUER / analyse de risques", responsable: "Sophie L.", dateDebut: j(60), echeance: dansJ(60), statut: "En cours", remarque: "À rendre au client" },
-      { id: m2, clientId: c2, nom: "Audit QHSE annuel", type: "Audit", responsable: "Karim B.", dateDebut: j(30), echeance: dansJ(45), statut: "En cours", remarque: "" }
+    analyses: [
+      { id: a1, clientId: c1, type: "DUERP", titre: "DUERP 2026", date: j(60), statut: "En cours", commentaire: "À rendre au client" },
+      { id: a2, clientId: c1, type: "HACCP", titre: "Plan HACCP ligne viennoiserie", date: j(200), statut: "Validé", commentaire: "Revu annuellement" },
+      { id: a3, clientId: c2, type: "Analyse environnementale", titre: "Analyse environnementale 2026", date: j(30), statut: "Brouillon", commentaire: "" }
     ],
     risques: [
-      { id: uid++, missionId: m1, danger: "Manutention manuelle", situation: "Chargement de sacs de 25 kg sur palettes", gravite: 4, frequence: 3, mesures: "Aucune", commentaire: "Prévoir aide au levage" },
-      { id: uid++, missionId: m1, danger: "Bruit", situation: "Ligne de pétrissage > 85 dB", gravite: 3, frequence: 4, mesures: "Bouchons fournis", commentaire: "Mesurage à faire" },
-      { id: uid++, missionId: m2, danger: "Produits chimiques", situation: "Stockage nettoyants près du poste de travail", gravite: 4, frequence: 2, mesures: "FDS disponibles", commentaire: "" },
-      { id: uid++, missionId: m2, danger: "Chute de plain-pied", situation: "Sol mouillé en plonge", gravite: 2, frequence: 1, mesures: "Signalétique", commentaire: "" }
+      { id: r1, analyseId: a1, danger: "Manutention manuelle", situation: "Chargement de sacs de 25 kg sur palettes", gravite: 4, frequence: 3, mesures: "Aucune", commentaire: "Prévoir aide au levage" },
+      { id: r2, analyseId: a1, danger: "Bruit", situation: "Ligne de pétrissage > 85 dB", gravite: 3, frequence: 4, mesures: "Bouchons fournis", commentaire: "Mesurage à faire" },
+      { id: r3, analyseId: a3, danger: "Produits chimiques", situation: "Stockage nettoyants près du poste de travail", gravite: 4, frequence: 2, mesures: "FDS disponibles", commentaire: "" },
+      { id: r4, analyseId: a3, danger: "Chute de plain-pied", situation: "Sol mouillé en plonge", gravite: 2, frequence: 1, mesures: "Signalétique", commentaire: "" }
     ],
     actions: [
-      { id: uid++, missionId: m1, description: "Acheter et installer une aide à la manutention (gerbeur)", origine: "Analyse de risques", responsable: "Mme Martin", priorite: "Haute", echeance: j(5), statut: "En cours", remarque: "Devis demandé" },
-      { id: uid++, missionId: m1, description: "Former le personnel aux gestes et postures", origine: "Analyse de risques", responsable: "Sophie L.", priorite: "Moyenne", echeance: dansJ(10), statut: "À faire", remarque: "" },
-      { id: uid++, missionId: m2, description: "Mettre à jour les FDS des produits de nettoyage", origine: "Audit", responsable: "M. Diallo", priorite: "Haute", echeance: dansJ(40), statut: "En cours", remarque: "" },
-      { id: uid++, missionId: m1, description: "Acheter des EPI (gants, chaussures)", origine: "Demande client", responsable: "Mme Martin", priorite: "Basse", echeance: j(20), statut: "Terminée", remarque: "Facturé" }
+      { id: uid++, clientId: c1, analyseId: a1, risqueId: r1, missionId: "", description: "Traiter le risque « Manutention manuelle » : chargement de sacs de 25 kg", origine: "Analyse de risques", responsable: "Mme Martin", priorite: "Haute", echeance: j(5), statut: "En cours", remarque: "Devis gerbeur demandé" },
+      { id: uid++, clientId: c1, analyseId: a1, risqueId: "", missionId: "", description: "Former le personnel aux gestes et postures", origine: "Analyse de risques", responsable: "Sophie L.", priorite: "Moyenne", echeance: dansJ(10), statut: "À faire", remarque: "" },
+      { id: uid++, clientId: c2, analyseId: a3, risqueId: "", missionId: "", description: "Mettre à jour les FDS des produits de nettoyage", origine: "Audit", responsable: "M. Diallo", priorite: "Haute", echeance: dansJ(40), statut: "En cours", remarque: "" },
+      { id: uid++, clientId: c1, analyseId: "", risqueId: "", missionId: "", description: "Acheter des EPI (gants, chaussures)", origine: "Demande client", responsable: "Mme Martin", priorite: "Basse", echeance: j(20), statut: "Terminée", remarque: "Facturé" }
+    ],
+    missions: [
+      { id: uid++, clientId: c1, nom: "Accompagnement QHSE 2026", type: "Accompagnement", responsable: "Sophie L.", dateDebut: j(90), echeance: dansJ(60), statut: "En cours", remarque: "" },
+      { id: uid++, clientId: c2, nom: "Audit QHSE annuel", type: "Audit", responsable: "Karim B.", dateDebut: j(30), echeance: dansJ(45), statut: "En cours", remarque: "" }
     ],
     competences: [
       { id: uid++, personne: "Sophie L.", structure: "Mon cabinet", intitule: "CACES R489 catégorie 3", organisme: "Organisme agréé", dateObtention: mMois(37), validiteMois: 36, remarque: "Recyclage à prévoir" },
@@ -626,58 +958,36 @@ $("#btn-exemple").addEventListener("click", function(){
       { id: uid++, materielId: mat2, date: j(100), typeControle: "Vérification extincteur", resultat: "Conforme", intervenant: "Sécurité Plus", remarque: "" }
     ]
   }, "exemple");
+  scope = null;
+  renderAll(); showPage("page-clients");
 });
 
-// ---------- boutons d'ajout ----------
-$("#add-clients").addEventListener("click", function(){ addRow("body-clients", { nom: "Nouveau client", contact: "", tel: "", email: "", adresse: "", secteur: "", remarque: "" }); });
-$("#add-missions").addEventListener("click", function(){ addRow("body-missions", { clientId: "", nom: "Nouvelle mission", type: "DUER / analyse de risques", responsable: "", dateDebut: iso(new Date()), echeance: "", statut: "En cours", remarque: "" }); });
-$("#add-risques").addEventListener("click", function(){ addRow("body-risques", { missionId: "", danger: "", situation: "", gravite: 3, frequence: 2, mesures: "", commentaire: "" }); });
-$("#add-actions").addEventListener("click", function(){ addRow("body-actions", { missionId: "", description: "", origine: "Analyse de risques", responsable: "", priorite: "Moyenne", echeance: "", statut: "À faire", remarque: "" }); });
-$("#add-competences").addEventListener("click", function(){ addRow("body-competences", { personne: "", structure: "Mon cabinet", intitule: "", organisme: "", dateObtention: "", validiteMois: null, remarque: "" }); });
-$("#add-materiels").addEventListener("click", function(){ addRow("body-materiels", { nom: "", numero: "", proprietaire: "Mon cabinet", typeControle: "", frequenceJours: 365, derniereVerification: "", remarque: "" }); });
-$("#add-controles").addEventListener("click", function(){ addRow("body-controles", { materielId: "", date: iso(new Date()), typeControle: "", resultat: "Conforme", intervenant: "", remarque: "" }); });
-
-// ---------- exports CSV ----------
-function csvExport(headers, rows) {
-  function esc(v){ v = (v===null||v===undefined)?"":String(v); return '"'+v.replace(/"/g,'""')+'"'; }
-  return "\ufeff" + [headers.map(esc).join(";")].concat(rows.map(function(r){ return r.map(esc).join(";"); })).join("\r\n");
-}
-$all("[data-csv]").forEach(function(btn){
-  btn.addEventListener("click", function(){
-    var cle = btn.dataset.csv;
-    var t = null;
-    Object.keys(TABLES).forEach(function(id){ if (TABLES[id].getRows() === state[cle]) t = TABLES[id]; });
-    if (!t) return;
-    var headers = (t.numCol ? ["N°"] : []).concat(t.cols.map(function(c){ return c.label; }));
-    var rows = state[cle].map(function(row, i){
-      var vals = []; if (t.numCol) vals.push(i+1);
-      t.cols.forEach(function(c){
-        if (c.compute) vals.push(c.compute(row).text);
-        else { var v = row[c.key]; if (c.resolve) v = c.resolve(row); vals.push(v==null?"":v); }
+// ---------- chargement initial : fichier à côté (HTTP) sinon sauvegarde auto locale ----------
+function chargerInitial() {
+  if (window.fetch) {
+    fetch("donnees_qhse.json").then(function(r){ if (!r.ok) throw new Error("pas trouvé"); return r.json(); })
+      .then(function(d){ normaliser(d); appliquer(d, "auto"); })
+      .catch(function(){
+        var brut = null;
+        try { brut = localStorage.getItem(AUTO_KEY); } catch (e) {}
+        if (brut) { try { appliquer(JSON.parse(brut).data, "local"); } catch (e) {} }
       });
-      return vals;
-    });
-    telecharger(cle + "_qhse.csv", csvExport(headers, rows), "text/csv;charset=utf-8");
-  });
-});
-
-// ---------- divers ----------
-$("#btn-print").addEventListener("click", function(){ window.print(); });
-$("#btn-reset").addEventListener("click", function(){
-  if (!confirm("Tout effacer ? Pensez d'abord à Enregistrer si vous vouliez garder les données.")) return;
-  ["clients","missions","risques","actions","competences","materiels","controles"].forEach(function(k){ state[k] = []; });
-  source = "vide"; dirty = true;
-  renderAll(); majBarre();
-});
-if (window.fetch) {
-  fetch("donnees_qhse.json").then(function(r){ if (!r.ok) throw new Error("pas trouvé"); return r.json(); })
-    .then(function(d){ if (d && Array.isArray(d.clients) && Array.isArray(d.actions)) appliquer(d, "auto"); })
-    .catch(function(){});
+  } else {
+    var brut = null;
+    try { brut = localStorage.getItem(AUTO_KEY); } catch (e) {}
+    if (brut) { try { appliquer(JSON.parse(brut).data, "local"); } catch (e) {} }
+  }
 }
-window.addEventListener("beforeunload", function(e){ if (dirty) { e.preventDefault(); e.returnValue = ""; } });
+window.addEventListener("beforeunload", function(e){
+  saveAuto();
+  if (dirty) { e.preventDefault(); e.returnValue = ""; }
+});
 
+saveAuto0Init();
+function saveAuto0Init(){ try { if (!localStorage.getItem(AUTO_KEY)) lastAuto = null; } catch(e){} }
 majBarre();
 renderAll();
+chargerInitial();
 </script>
 </body>
 </html>
